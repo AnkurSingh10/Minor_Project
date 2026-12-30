@@ -12,38 +12,6 @@ from sklearn.pipeline import FeatureUnion, Pipeline
 from sklearn.preprocessing import LabelEncoder, OneHotEncoder
 from xgboost import XGBClassifier
 
-# ------------------------------------------------------------------------
-# CHANGES IN THIS VERSION, based on feature_importance_check.py run on the
-# real training data:
-#
-#   - make_text() no longer folds channel/district/complaint_history into
-#     the TF-IDF text blob. channel and district showed no statistically
-#     significant association with category OR urgency (Cramer's V ~0.03-
-#     0.07, p-values 0.06-0.89) and district net-hurt urgency CV by -0.0064.
-#     They're dropped entirely, not even one-hot encoded.
-#
-#   - complaint_history IS kept, as a one-hot feature appended to the
-#     urgency model only (not category -- p=0.37 there, no association).
-#     It was the one real signal: Cramer's V=0.235, p<0.0001 vs urgency,
-#     +0.0099 macro-F1 in ablation, ranked in the top 3% of ~18,900
-#     features by |coefficient|.
-#
-#   - category_oof_probs / category_probs_test stacking into the urgency
-#     model is REMOVED. pd.crosstab(category, urgency, normalize="index")
-#     on the real data showed urgency rates flat across all 8 categories
-#     (critical 0.17-0.19, high 0.32-0.41, routine 0.40-0.51) -- category
-#     carries ~no information about urgency, so feeding it in was adding
-#     dimensions without signal. If you want to re-verify this on your
-#     current data before trusting it, add --cv and compare macro-F1 with
-#     the category feature added back in (git-diff style, keep whichever
-#     wins).
-#
-#   - category CV macro-F1 was a perfect 1.0000 (std 0.0000) with text
-#     alone -- there is no headroom left there. Effort is better spent on
-#     urgency, which is clearly where real separation between candidates
-#     will happen (matches the brief's framing that urgency is the hard,
-#     deliberately-decorrelated part).
-# ------------------------------------------------------------------------
 
 
 def normalize_text(s):
@@ -192,11 +160,6 @@ def train_and_predict(train_path: str, test_path: str, submission_path: str, cv:
 
     skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
 
-    # ------------------------------------------------------------------
-    # --cv : honest per-fold evaluation of category + urgency, each
-    # trained/evaluated independently (no cross-target stacking, per the
-    # crosstab finding that category carries ~no urgency signal).
-    # ------------------------------------------------------------------
     if cv:
         cat_model_for_report = build_category_pipeline()
         cat_preds_report = cross_val_predict(cat_model_for_report, X_train_text, y_category, cv=skf, method="predict", n_jobs=1)

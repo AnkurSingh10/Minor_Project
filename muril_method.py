@@ -288,4 +288,3 @@ if __name__ == "__main__":
 
     train_and_predict(args.train, args.test, args.out, cfg=cfg)
 
-##1
